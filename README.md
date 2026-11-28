@@ -2,7 +2,7 @@
 
 [![Latest release](https://img.shields.io/github/v/release/Pircuremix/AutoEnchanter-Forever)](https://github.com/Pircuremix/AutoEnchanter-Forever/releases/latest) [![Lua regression tests](https://github.com/Pircuremix/AutoEnchanter-Forever/actions/workflows/tests.yml/badge.svg)](https://github.com/Pircuremix/AutoEnchanter-Forever/actions/workflows/tests.yml) [![Publish Forever release](https://github.com/Pircuremix/AutoEnchanter-Forever/actions/workflows/release.yml/badge.svg)](https://github.com/Pircuremix/AutoEnchanter-Forever/actions/workflows/release.yml)
 
-AutoEnchanter is an independent enchanting customer-management addon for **World of Warcraft: Forever** (target interface 16001). Original author: Sleepy. Current source version: **1.6.4**.
+AutoEnchanter is an independent enchanting customer-management addon for **World of Warcraft: Forever** (target interface 16001). Original author: Sleepy. Current source version: **1.6.5**.
 
 [Download latest release](https://github.com/Pircuremix/AutoEnchanter-Forever/releases/latest) · [WowUp guide](docs/WOWUP.md) · [Changelog](CHANGELOG.md) · [Version notes](docs/releases/README.md) · [Architecture](docs/ARCHITECTURE.md) · [API audit](API-AUDIT.md) · [Report an issue](https://github.com/Pircuremix/AutoEnchanter-Forever/issues)
 
@@ -19,7 +19,7 @@ AutoEnchanter is an independent enchanting customer-management addon for **World
 - Event-driven General, Trade, Say and Yell monitoring; conservative normalized exact matching against a manually maintained whitelist.
 - Immediate native party invite requests, full Forever names, seven-second per-player cooldown and right-click whitelist learning.
 - Optional welcome message **only after an addon-invited customer's GUID is observed in the group**; automatically uses PARTY or RAID at send time.
-- Optional configurable self-marker, preserving any existing marker on yourself and not deliberately taking a selected marker from another observable group member.
+- Automatic marking retired: use WoW's manual raid target controls; welcome placeholders still read the actual marker.
 - Optional automatic conversion of an ordinary party to a raid at a configurable threshold (default three total players including yourself).
 - Native in-game settings panel, account-wide persistence, debug mode and diagnostics.
 - Custom enchanting icon, Professions category, tested versioned releases and WowUp distribution.
@@ -53,30 +53,28 @@ Do not install release.json or the test/docs folders. Start WoW and enable Auto 
 
 ### Set up the new features
 
-Open **Escape > Options > AddOns > Auto Enchanter**, or type `/ae settings` (also `/ae config`) to open the new dashboard's Settings tab. The three optional group automations introduced in 1.4.0 default to **off** for new installations and upgrades from 1.3.x. The 1.6.0 customer policies are automatic, and the guild whisper defaults to enabled with editable text. Existing settings are preserved.
+Open **Escape > Options > AddOns > Auto Enchanter**, or type `/ae settings` (also `/ae config`) to open the new dashboard's Settings tab. Welcome and raid conversion default to **off** for new installations. AE itself starts **OFF at every login and reload**, even if previously enabled; use `/ae on` or the minimap/dashboard toggle. Zoning does not reset it. The 1.6.0 customer policies are automatic, and the guild whisper defaults to enabled with editable text. Existing settings are preserved.
 
 | Setting | Default | Behavior |
 |---|---|---|
 | Send welcome message | Off | A single message per observed matching pending customer |
 | Welcome text | Thanks for choosing me for your enchant! | Edit and press Save or Enter; single line, max 255 bytes |
-| Self-marker | Off | Only attempt if currently unmarked; never clears an icon |
-| Selected marker | 1 (Star) | Choose any of the eight native raid target icons |
 | Auto raid conversion | Off | Ordinary party, leader only; never converts a raid back to party |
 | Conversion threshold | 3 | Select 2–5 total players, including yourself |
 
-Message placeholders (case-insensitive): `{CUSTOMER}` (original full chat name), `{PLAYER}` (your character name), `{ZONE}` (current zone), `{MARKER}` (actual current raid target icon), `{MARKER_NAME}` (English marker name), `{ENCHANTING}` (your character’s native clickable profession link). If unavailable, the latter shows `[Enchanting link unavailable]`; open your own Enchanting window and use `/ae preview` to check. Unknown placeholders remain literal, including native `{rt1}`–`{rt8}`. Expanded text over 255 bytes is skipped, not truncated. The settings editor has insertion buttons and a local preview; `/ae preview [customer name]` previews the saved message without sending. Marker values are read after marking, immediately before sending; a pending native marker request can delay the welcome up to one second for confirmation, and an incomplete roster can delay the first marking attempt by 0.35 seconds. /ae groupstatus reports the current marker, confirmed/unconfirmed calls and last reason; absent/unreadable markers use `(no marker)` or `(marker unavailable)`. See [welcome templates](docs/WELCOME-MESSAGES.md). Empty/whitespace-only text disables sending but not marking. Channel selection is automatic; no public-chat or whisper fallback.
+Message placeholders (case-insensitive): `{CUSTOMER}` (original full chat name), `{PLAYER}` (your character name), `{ZONE}` (current zone), `{MARKER}` (actual current raid target icon), `{MARKER_NAME}` (English marker name), `{ENCHANTING}` (your character’s native clickable profession link). If unavailable, the latter shows `[Enchanting link unavailable]`; open your own Enchanting window and use `/ae preview` to check. Unknown placeholders remain literal, including native `{rt1}`–`{rt8}`. Expanded text over 255 bytes is skipped, not truncated. The settings editor has insertion buttons and a local preview; `/ae preview [customer name]` previews the saved message without sending. Marker values are read immediately before sending, from your manually assigned icon. /ae groupstatus reports the current marker; absent/unreadable markers use `(no marker)` or `(marker unavailable)`. See [welcome templates](docs/WELCOME-MESSAGES.md). Empty/whitespace-only text disables sending. Channel selection is automatic; no public-chat or whisper fallback.
 
 Example: `Welcome {customer}! Please come to me in {zone} and open trade when ready.`
 
-Checkboxes and marker/threshold choices save immediately. The welcome text is saved explicitly. If the Settings API is unavailable, the slash commands below configure the same database. Settings changes take effect on subsequent roster events; disabling the addon or entering debug clears pending customer actions. Start with `/ae debug on` and use the live checklist before enabling real actions with `/ae debug off`.
+Checkboxes and threshold choices save immediately. The welcome text is saved explicitly. If the Settings API is unavailable, the slash commands below configure the same database. Settings changes take effect on subsequent roster events; disabling the addon or entering debug clears pending customer actions. Start with `/ae debug on` and use the live checklist before enabling real actions with `/ae debug off`.
 
 ### Group behavior
 
 An invite request is not proof of acceptance. The addon records only a real, nonfailed invite call with a readable GUID and a prior negative membership check. On roster events it matches that GUID to another group member. Pending records expire after 120 seconds and are bounded to 128. A customer who declines, never joins, or joins after expiry is not welcomed. A manual invite to someone with an existing matching pending request cannot be distinguished from that request. No name-only fallback is used.
 
-For example, with all three features enabled and threshold 3:
+For example, with welcome and raid conversion enabled and threshold 3:
 
-1. First customer joins: welcome in PARTY and request self-marker only if safe.
+1. First customer joins: welcome in PARTY.
 2. Second customer joins: party reaches three actual members; request conversion once. Hold the welcome until raid membership is observed or five seconds elapse.
 3. If conversion is observed, welcome in RAID; otherwise send through the current confirmed group type, provided the customer is still present. Subsequent customers in the raid receive RAID messages.
 4. When people leave, the addon never converts a raid back to a party.
@@ -85,13 +83,13 @@ Automatic conversion also applies to ordinary parties with manually invited memb
 
 ### Saved settings and TBC migration
 
-Account-wide `AutoEnchanterDB` remains the only SavedVariables table. New fields are initialized without replacing valid old whitelist/settings. Pending welcome/marker requests, timers and session block flags are session-only. The customer ledger (including pending invitation history), policy deadlines, offense history and business totals persist across normal logout/reload. To copy a TBC whitelist, close both clients, back up the destination, and copy the old account's SavedVariables/AutoEnchanter.lua into the equivalent Forever account directory. Do not confuse it with addon source. Copying replaces the destination table. Never upload real SavedVariables or chat logs.
+Account-wide `AutoEnchanterDB` remains the only SavedVariables table. New fields are initialized without replacing valid old whitelist/settings. Pending welcome requests, timers and session block flags are session-only. The customer ledger (including pending invitation history), policy deadlines, offense history and business totals persist across normal logout/reload. To copy a TBC whitelist, close both clients, back up the destination, and copy the old account's SavedVariables/AutoEnchanter.lua into the equivalent Forever account directory. Do not confuse it with addon source. Copying replaces the destination table. Never upload real SavedVariables or chat logs.
 
 ## Customer database and business dashboard (1.5.0)
 
 Click the minimap icon or type `/ae database` to open the Business Manager. The customer table has clickable sort headings, case-insensitive search, customer filters, and date filters (lifetime, today, last 7/30 days). Select a row to see individual invitation history; use Prev/Next to page. Overview summarizes the selected filters. Settings reuses the native automation controls and adds whitelist, debug and minimap controls. The title bar can be dragged; +/- adjusts the window scale. Export TSV opens a local copyable text field; no network or clipboard write is performed. Delete selected and Reset database require a second click.
 
-The ledger records both automatic AE requests and observed manual/external native party invitations while AE is enabled and not in debug mode, independently of welcome/marker options. Manual invites do not require a whitelist match; they share customer accounting and verified policies. See [manual invitations](docs/MANUAL-INVITES.md). It continues observing the outcomes and trades of previously tracked visits even after AE is switched off; no new invite is created while off. The history stores a local date/time string at invitation, a numeric epoch, enchanter identity and customer GUID. Accepted requires observed membership; localized decline or a 120-second timeout with confirmed sent evidence counts toward declines. Unconfirmed timeouts and legacy ambiguous expirations do not. Already-grouped and busy outcomes remain separate. Failed, unverified and overlapping superseded requests are visible separately, not counted as customer rejections. Pending invites persist if SavedVariables is successfully saved and are reconciled on reload. An offline acceptance not observable by the client cannot be reconstructed.
+The ledger records both automatic AE requests and observed manual/external native party invitations while AE is enabled and not in debug mode, independently of welcome options. Manual invites do not require a whitelist match; they share customer accounting and verified policies. See [manual invitations](docs/MANUAL-INVITES.md). It continues observing the outcomes and trades of previously tracked visits even after AE is switched off; no new invite is created while off. The history stores a local date/time string at invitation, a numeric epoch, enchanter identity and customer GUID. Accepted requires observed membership; localized decline or a 120-second timeout with confirmed sent evidence counts toward declines. Unconfirmed timeouts and legacy ambiguous expirations do not. Already-grouped and busy outcomes remain separate. Failed, unverified and overlapping superseded requests are visible separately, not counted as customer rejections. Pending invites persist if SavedVariables is successfully saved and are reconciled on reload. An offline acceptance not observable by the client cannot be reconstructed.
 
 Only a confirmed completed trade with a tracked, active accepted customer can contribute tips and items. Positive incoming money, no outgoing money, no transferred items in either direction, no incoming enchant/currency: count the gold. Your outgoing enchant on the customer's non-traded slot 7 is a service, not an outgoing item. Each explicitly completed final enchant in that slot contributes one item, including unpaid enchants. Separate qualifying payments in the same visit are added. A canceled trade or an ambiguous final snapshot never increases totals. Trade closure or both players clicking Accept alone is insufficient; if the live client doesn't provide explicit completion evidence, an unverified entry is recorded and excluded from statistics. Average is total integer copper divided by completed items, not by visits; display — if no items.
 
@@ -123,13 +121,13 @@ Both `/ae` and `/autoenchanter` are supported.
 | `/ae remove <index or phrase>` | Remove an entry |
 | `/ae list` | List phrases and normalized keys |
 | `/ae test <phrase>` | Inspect match without inviting |
-| `/ae debug [on/off]` | Simulation mode; no actual invites, chat, markers or conversion |
+| `/ae debug [on/off]` | Simulation mode; no actual invites, chat or conversion |
 | `/ae popup [on/off]` | Right-click whitelist learning |
 | `/ae settings`, `/ae config` | Open Business Manager Settings tab |
 | `/ae welcome on/off` | Enable or disable welcome chat |
 | `/ae message <text>` | Save welcome text (empty clears it) |
 | `/ae preview [customer name]` | Preview saved welcome locally; default Example Customer |
-| `/ae marker on/off/1-8` | Toggle or enable/select self-marker |
+| `/ae marker` | Explains retired automatic marking; use native WoW controls |
 | `/ae raid on/off/2-5` | Toggle or enable/set conversion threshold |
 | `/ae database`, `/ae dashboard` | Open customer database |
 | `/ae ledgerstatus` | Ledger, trade, restrictions and guild diagnostics |
@@ -167,7 +165,7 @@ Native `C_PartyInfo.InviteUnit(targetName)` has a valid-target restriction and n
 
 `scanned` counts messages evaluated while enabled with a nonempty whitelist; `matches` counts matching evaluations before cooldown; `invite API calls` counts attempted native calls (including failures); `cooldown skips` counts repeated matches inside the per-name cooldown; `restricted` counts unreadable message/name/GUID payloads. Diagnostics additionally reports simulated, failed and ineligible counts. A blocked event may occur without an exception. None of these counters confirm receipt or acceptance.
 
-Group automation separately checks readable roster identity, chat lockdown, existing marks, raid permissions and native API outcomes. It never uses force-confirm conversion, automatically accepts a dialog, clears a raid marker, or retries blocked actions in a loop. Native calls are attempts, not proof of chat delivery, marker visibility or conversion; only a later observed raid state confirms conversion. Debug mode logs simulated invite and eligible conversion actions; because it sends no invites, it creates no real pending welcomes.
+Group automation separately checks readable roster identity, chat lockdown, raid permissions and native API outcomes. It never uses force-confirm conversion, automatically accepts a dialog, clears a raid marker, or retries blocked actions in a loop. Native calls are attempts, not proof of chat delivery or conversion; only a later observed raid state confirms conversion. Debug mode logs simulated invite and eligible conversion actions; because it sends no invites, it creates no real pending welcomes.
 
 ## Test and release procedure
 
@@ -177,8 +175,8 @@ Run `bash scripts/test.sh 5.1` and `bash scripts/test.sh 5.4` from the repositor
 
 1. Restart WoW, enable Auto Enchanter and run `/console scriptErrors 1`, `/ae diagnostics`, `/ae list`. Verify the settings panel opens and saves; reload to confirm persistence.
 2. With consenting test players, verify whitelist match/debug behavior in General/Trade (including moved slots), Say/Yell, wrong requests and two-part names. Test right-click learning. Switch debug off only for the controlled live test.
-3. Enable welcome and self-marker. Send a valid invite but delay acceptance: no message or mark until the customer joins. Verify actual receipt on their client. Try unrelated/manual join, duplicate roster events, expired request and two different customers.
-4. Start unmarked; verify selected self-marker. Then manually set a different icon and invite another customer: it must remain unchanged. Check another party member holding the chosen icon. Test raid leader/assistant and nonleader behavior.
+3. Enable welcome. Send a valid invite but delay acceptance: no message until the customer joins. Verify actual receipt on their client. Try unrelated/manual join, duplicate roster events, expired request and two different customers.
+4. Start unmarked; verify no automatic marker call and no marker delay. Manually set an icon and verify the welcome reads it correctly. Reload and check AE is OFF.
 5. Enable auto raid at 3. Invite two customers: at two total remain in a party, at three total request conversion once; confirm the raid appears before the second welcome is sent in RAID. Test an already formed raid, decline/confirmation cases, a threshold of 4, nonleader and group shrinking. Do not force-confirm or bypass a blocked action.
 6. If any action is blocked, record version, build, diagnostics, groupstatus and exact error (redact names). Disable the affected feature until resolved. Verify WowUp updates independently from in-game behavior.
 

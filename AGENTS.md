@@ -21,19 +21,23 @@ Read docs/CUSTOMER-POLICY.md, INVITE-OUTCOMES.md and PERFORMANCE.md. Never class
 
 ## Welcome template invariants (1.6.1)
 
-Read docs/WELCOME-MESSAGES.md. Expand only after observed acceptance and optional marking. Actual readable self-marker, never configured preference; preserve existing marks and native chat restrictions. Case-insensitive single-pass substitution, unknown tokens preserved, expanded 255-byte cap. Local previews never send chat or change group state. No work added to pre-invite path.
+Read docs/WELCOME-MESSAGES.md. Expand for live send only after observed acceptance; local preview is independent. Actual readable self-marker, never configured preference; preserve existing marks and native chat restrictions. Case-insensitive single-pass substitution, unknown tokens preserved, expanded 255-byte cap. Local previews never send chat or change group state. No work added to pre-invite path.
 
 ## Manual invitation invariants (1.6.2)
 
 Read docs/MANUAL-INVITES.md. Observe native calls without replacing protected APIs or issuing duplicate invitations; distinguish auto queue from external callers. No new tracking when disabled/debug. Do not count arbitrary roster joins, assume a name-only identity, or punish unresolved identities. Manual invitations bypass automatic restrictions; verified outcomes update the shared customer history. Keep manual pending name index coherent across resolve/delete/reset/reload. Only one accepted visit per customer join. Do not compromise native invite latency.
 
-## Marker confirmation invariants (1.6.3)
+## Historical marker confirmation invariants (1.6.3–1.6.4; retired)
 
 A void SetRaidTarget call is not proof of marker assignment. Wait for readable actual mark via RAID_TARGET_UPDATE or bounded timeout; do not retry native requests, steal occupied marks or bypass protected API restrictions. One bounded roster recheck is permitted before first call. Keep pending welcomes session-only and revalidate membership/channel before send. No invite-path work.
 
 ## Profession hyperlink invariants (1.6.4)
 
 ENCHANTING resolves only from native current-character Enchanting trade links. Never fabricate payloads or use linked/guild/other profession views. No saved hyperlink cache or automatic opening, no pre-invite work. Preserve raw link markup and expanded message validation. Live receiver clickability is not proven by mocks.
+
+## Safe startup and marker retirement (1.6.5)
+
+Always initialize master enabled=false on login/reload, even for saved true. Do not reset when zoning or alter stored debug or other preferences. No new automatic/manual invitation tracking until opt-in; preserve passive ledger reconciliation. Automatic raid marking is retired, not a hidden feature. No marker mutation APIs, timers or controls. Read-only marker tokens and diagnostics remain. Never restore automatic marking without verified supported Forever API and owner approval.
 
 ## Implementation workflow
 

@@ -25,3 +25,7 @@ Shared group settings canvas adds five placeholder buttons, an editable-message 
 ## 1.6.4
 
 Welcome template editor adds ENCHANTING insertion button and updates local preview on profession/spellbook events while visible. Native hyperlink is generated on expansion; live layout and receiving-player clickability remain unverified.
+
+## 1.6.5
+
+Automatic marking checkbox and eight marker buttons removed from shared settings. Read-only marker placeholders remain. The minimap status and dashboard show OFF at startup regardless of prior master state. Explicit toggle enables until next login/reload. No changes to minimap click gestures or EllesmereUI.

@@ -10,6 +10,12 @@ Post-release test evidence is maintained under [docs/verification/](docs/verific
 - Recorded v1.6.0 publication evidence, benchmark results, the resolved intermediate TOC failure, and outstanding live acceptance checks.
 - Updated contributor workflow to keep new modules and TOC entries together. No runtime or package changes.
 
+## 1.6.5 — Safe startup and automatic marker retirement
+
+- AE always starts OFF at login/reload, regardless of prior master state. Whitelist, preferences and ledger preserved.
+- Removed automatic raid marking, configuration controls, retired settings and confirmation waits after repeated live failures and confirmation of restricted native API. Read-only MARKER/MARKER_NAME still reflect manual marks.
+- Old /ae marker command explains retirement. No marker-related delays, no native restriction bypass.
+
 ## 1.6.4 — Clickable Enchanting welcome link
 
 - Added `{ENCHANTING}` to the welcome template and editor insertion buttons. Use the native current-character profession hyperlink, not a spell link or fabricated text.
