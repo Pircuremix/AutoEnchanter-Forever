@@ -2,7 +2,6 @@
 local _, ns = ...
 local UI = {}
 ns.Options = UI
-local labels = {"Star","Circle","Diamond","Triangle","Moon","Square","Cross","Skull"}
 function UI:Init(group, log)
     self.group,self.log=group,log
     if not Settings or type(Settings.RegisterCanvasLayoutCategory)~="function" or
@@ -14,13 +13,13 @@ function UI:Init(group, log)
         Settings.RegisterAddOnCategory(category)
         self.category=category
     end)
-    if not ok then log("Settings panel unavailable; use /ae welcome, message, marker, raid. "..tostring(err)) end
+    if not ok then log("Settings panel unavailable; use /ae welcome, message, raid. "..tostring(err)) end
 end
 function UI:Build(parent,x,y)
     local group=self.group
     local panel=parent
     if x~=0 or y~=0 then
-        panel=CreateFrame("Frame",nil,parent); panel:SetSize(620,510); panel:SetPoint("TOPLEFT",parent,"TOPLEFT",x,y)
+        panel=CreateFrame("Frame",nil,parent); panel:SetSize(620,390); panel:SetPoint("TOPLEFT",parent,"TOPLEFT",x,y)
     end
         local refresh
         local function text(x,y,value,template)
@@ -35,7 +34,7 @@ function UI:Build(parent,x,y)
             return b
         end
         text(16,-16,"Auto Enchanter — Customer & Group Settings","GameFontNormalLarge")
-        text(16,-46,"Settings are account-wide. /ae debug on suppresses live actions.","GameFontHighlightSmall")
+        text(16,-46,"AE starts OFF at login/reload. Other settings are account-wide.","GameFontHighlightSmall")
         local welcome=checkbox(16,-72,"Send welcome after an addon-invited customer joins","welcomeEnabled")
         text(16,-111,"Welcome message (one line, max 255 bytes)","GameFontNormal")
         local edit=CreateFrame("EditBox",nil,panel,"InputBoxTemplate")
@@ -75,37 +74,22 @@ function UI:Build(parent,x,y)
         save:SetScript("OnClick",saveMessage)
         edit:SetScript("OnEnterPressed",saveMessage)
         edit:SetScript("OnEscapePressed",function(self) self:SetText(group.db.welcomeMessage); updatePreview(); self:ClearFocus() end)
-        local marker=checkbox(16,-258,"Mark my character after a customer joins","autoMarkerEnabled")
-        text(16,-292,"Choose a marker (existing markers are always preserved).","GameFontHighlightSmall")
-        local markerButtons={}
-        for i=1,8 do
-            local index=i
-            local b=CreateFrame("Button",nil,panel,"UIPanelButtonTemplate")
-            b:SetSize(114,28); b:SetPoint("TOPLEFT",panel,"TOPLEFT",16+((i-1)%4)*122,-312-math.floor((i-1)/4)*33)
-            local icon=b:CreateTexture(nil,"ARTWORK")
-            icon:SetSize(18,18); icon:SetPoint("LEFT",b,"LEFT",6,0)
-            icon:SetTexture("Interface\\TargetingFrame\\UI-RaidTargetingIcons")
-            local col,row=(i-1)%4,math.floor((i-1)/4)
-            if type(SetRaidTargetIconTexture)=="function" then SetRaidTargetIconTexture(icon,i)
-            else icon:SetTexCoord(col/4,(col+1)/4,row/4,(row+1)/4) end
-            b:SetText("    "..labels[i]); markerButtons[i]=b
-            b:SetScript("OnClick",function() group:Set("raidMarker",index); refresh() end)
-        end
-        local raid=checkbox(16,-383,"Automatically convert ordinary parties to raids","autoRaidEnabled")
-        text(16,-415,"Convert at this many total players (including yourself).","GameFontHighlightSmall")
+        text(16,-258,"Raid markers: set manually in WoW. MARKER tokens read your actual icon.","GameFontHighlightSmall")
+        local raid=checkbox(16,-286,"Automatically convert ordinary parties to raids","autoRaidEnabled")
+        text(16,-318,"Convert at this many total players (including yourself).","GameFontHighlightSmall")
         local thresholdButtons={}
         for i=2,5 do
             local count=i
             local b=CreateFrame("Button",nil,panel,"UIPanelButtonTemplate")
-            b:SetSize(72,28); b:SetPoint("TOPLEFT",panel,"TOPLEFT",16+(i-2)*82,-438)
+            b:SetSize(72,28); b:SetPoint("TOPLEFT",panel,"TOPLEFT",16+(i-2)*82,-341)
             b:SetText(tostring(i)); thresholdButtons[i]=b
             b:SetScript("OnClick",function() group:Set("raidThreshold",count); refresh() end)
         end
-        text(16,-478,"Leader only; no instance groups. Conversion may interrupt normal quest progress.","GameFontHighlightSmall")
+        text(16,-378,"Leader only; no instance groups. Conversion may interrupt normal quest progress.","GameFontHighlightSmall")
         refresh=function()
             local d=group.db
-            welcome:SetChecked(d.welcomeEnabled); marker:SetChecked(d.autoMarkerEnabled); raid:SetChecked(d.autoRaidEnabled)
-            for i,b in ipairs(markerButtons) do b:SetText((i==d.raidMarker and "*   " or "    ")..labels[i]) end
+            welcome:SetChecked(d.welcomeEnabled); raid:SetChecked(d.autoRaidEnabled)
+
             for i,b in pairs(thresholdButtons) do b:SetText((i==d.raidThreshold and "* " or "")..i) end
         end
         panel:SetScript("OnShow",function() refresh(); edit:SetText(group.db.welcomeMessage); note:SetText("Preview (Example Customer) | Channel: automatic PARTY / RAID"); updatePreview() end)

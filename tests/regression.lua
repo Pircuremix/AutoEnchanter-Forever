@@ -45,6 +45,9 @@ local function chat(msg,name,guid,zone,index,event)
     fire(event or 'CHAT_MSG_CHANNEL',msg,name or 'Alice Stone','Common','Trade','','',zone or 2,index or 4,'Trade',1,1,guid or 'Player-alice')
 end
 local request='LF enchanter 15 agility gloves'
+check('startup always off despite saved on',not AutoEnchanterDB.enabled)
+chat(request); check('no invite before explicit enable',#invites==0)
+cmd('on')
 check('saved whitelist valid originals retained',#AutoEnchanterDB.whitelist==2)
 check('exact normalized phrase',test(request))
 for _, phrase in ipairs({'LF enchater 15agi glove','LF ench 15 agi gloves my mats','LF enchanter 15agi gloves 20g tip','LF enchanter 15agi gloves 2.5 gold tip','LF enchanter 15agi gloves 30gold','LF enchanter +15 AGI gloves!!!'}) do check('alias/price '..phrase,test(phrase)) end

@@ -76,6 +76,8 @@ local function reset(saved)
     for _,file in ipairs({"CustomerPolicy.lua","Guild.lua","InviteResults.lua","Performance.lua","Database.lua","Trade.lua","Group.lua","Settings.lua","Dashboard.lua","Minimap.lua","AutoEnchanter.lua"}) do assert(loadfile("AutoEnchanter/"..file))("AutoEnchanter",ns) end
     D,P,G,R=ns.Database,ns.Policy,ns.Guild,ns.InviteResults
     fire("ADDON_LOADED","AutoEnchanter"); fire("PLAYER_LOGIN"); fire("PLAYER_ENTERING_WORLD")
+    assert(AutoEnchanterDB.enabled==false,"startup must be off")
+    SlashCmdList.AUTOENCHANTER("on")
 end
 local function advance(s)
     local endTime=elapsed+s
