@@ -79,4 +79,4 @@ Manual fallback: download the named addon ZIP from Releases and extract it into 
 
 For v1.3.2 the corrected [release run](https://github.com/Pircuremix/AutoEnchanter-Forever/actions/runs/45490266550) and [regression run](https://github.com/Pircuremix/AutoEnchanter-Forever/actions/runs/45490266585) completed successfully; [the published release](https://github.com/Pircuremix/AutoEnchanter-Forever/releases/tag/v1.3.2) contains both assets. An earlier release attempt failed due to shell quoting and was corrected. The owner subsequently confirmed the v1.3.2 WowUp automatic update worked. Live game behavior is still a separate acceptance test.
 
-Version 2.0.0 contains one runtime Lua file, TOC and icon. Update the addon folder only; preserve WTF/SavedVariables. Old ledger fields stay inert and are not updated. Live installation of 2.0.0 has not yet been verified.
+See [v2.0.0 release verification](verification/v2.0.0.md). Version 2.0.0 contains one runtime Lua file, TOC and icon. Update the addon folder only; preserve WTF/SavedVariables. Old ledger fields stay inert and are not updated. Live installation of 2.0.0 has not yet been verified.

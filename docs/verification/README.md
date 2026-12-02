@@ -4,6 +4,7 @@ These records supplement historical release notes with actual CI and publication
 
 | Release | Automated verification | Publication | Live status |
 |---|---|---|---|
+| [2.0.0](v2.0.0.md) | 60 checks per Lua runtime; package verified | Confirmed | Pending |
 | [1.6.5](v1.6.5.md) | 287 checks per Lua runtime; package verified | Confirmed | Pending |
 | [1.6.4](v1.6.4.md) | 295 checks per Lua runtime; package verified | Confirmed | Pending |
 | [1.6.3](v1.6.3.md) | 275 checks per Lua runtime; package verified | Confirmed | Pending |

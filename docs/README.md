@@ -1,6 +1,6 @@
 # AutoEnchanter documentation
 
-Current source: **2.0.0** · Forever interface 16001 · whitelist-only.
+Current published addon: **2.0.0** · Forever interface 16001 · whitelist-only.
 
 - [Player guide and slash commands](../README.md)
 - [Architecture](ARCHITECTURE.md)
