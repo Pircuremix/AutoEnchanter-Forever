@@ -1,3 +1,5 @@
+> Historical reference only: describes pre-2.0.0 functionality removed by owner request. See [current documentation](README.md).
+
 # Invitation outcome classification — 1.6.0
 
 C_PartyInfo.InviteUnit(targetName) is a void native request, not a server result. A successful invocation creates a pending ledger record if readable GUID and known prior nonmembership. Own pending requests are suppressed in constant time to prevent overlap; the record expires after 120 seconds. Accepted requires GUID observed in our group, not a system chat alone.

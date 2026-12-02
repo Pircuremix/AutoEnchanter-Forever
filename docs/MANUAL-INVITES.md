@@ -1,3 +1,5 @@
+> Historical reference only: describes pre-2.0.0 functionality removed by owner request. See [current documentation](README.md).
+
 # Manual invitation accounting — 1.6.2
 
 With AE enabled and debug off, manual invitations through the native party API are observed even if the customer's request is not whitelisted. Ordinary right-click Invite and /invite use C_PartyInfo.InviteUnit in the reviewed Forever UI source. A secure post-hook observes the call after native invocation, including explicit confirmation calls; it never replaces, blocks, resends or confirms an invite. The existing automatic call queue prevents double counting. If an outgoing localized sent message is visible but no hook is observed, that message can create a manual/external record. External callers (including other addons) cannot always be distinguished from manual calls. Incoming invites, arbitrary group joins, and other players' invitations are not automatically treated as customers. Battle.net or internal paths may be missed if neither observable hook nor named outgoing evidence fires.

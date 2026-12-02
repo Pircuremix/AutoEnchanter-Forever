@@ -26,17 +26,18 @@ C_PartyInfo = {CanInvite=function() return allowed end, IsPartyFull=function() r
     if behavior=='blocked' then fire('ADDON_ACTION_BLOCKED','AutoEnchanter','C_PartyInfo.InviteUnit') end
 end}
 AutoEnchanterDB = {whitelist={'LF enchanter 15 agility gloves', 'LF enchanter 15 agility gloves', false, {}, '  '}, debug=true, popupEnabled=true, enabled=true}
+local legacyLedger={schema=2,customers={['Player-alice']={name='Synthetic Alice',policy={declineUntil=99999999},visits={{status='pending'}}}}}
+AutoEnchanterDB.customerLedger=legacyLedger
+AutoEnchanterDB.welcomeEnabled=true
+AutoEnchanterDB.autoRaidEnabled=true
+AutoEnchanterDB.guildWhisperEnabled=true
+local frameCount=0
+function CreateFrame(kind,name) assert(kind=='Frame' and name=='AutoEnchanterFrame','no custom GUI'); frameCount=frameCount+1; return frame end
+function hooksecurefunc() error('manual tracking hook not allowed') end
+C_ChatInfo={SendChatMessage=function() error('no automatic chat') end}
+C_GuildInfo={GuildRoster=function() error('no guild tracking') end}
+C_PartyInfo.ConvertToRaid=function() error('no raid conversion') end
 local ns = {}
-assert(loadfile('AutoEnchanter/CustomerPolicy.lua'))('AutoEnchanter',ns)
-assert(loadfile('AutoEnchanter/Guild.lua'))('AutoEnchanter',ns)
-assert(loadfile('AutoEnchanter/InviteResults.lua'))('AutoEnchanter',ns)
-assert(loadfile('AutoEnchanter/Performance.lua'))('AutoEnchanter',ns)
-assert(loadfile('AutoEnchanter/Database.lua'))('AutoEnchanter',ns)
-assert(loadfile('AutoEnchanter/Trade.lua'))('AutoEnchanter',ns)
-assert(loadfile('AutoEnchanter/Dashboard.lua'))('AutoEnchanter',ns)
-assert(loadfile('AutoEnchanter/Minimap.lua'))('AutoEnchanter',ns)
-assert(loadfile('AutoEnchanter/Group.lua'))('AutoEnchanter',ns)
-assert(loadfile('AutoEnchanter/Settings.lua'))('AutoEnchanter',ns)
 assert(loadfile('AutoEnchanter/AutoEnchanter.lua'))('AutoEnchanter',ns)
 fire('ADDON_LOADED','Other'); fire('ADDON_LOADED','AutoEnchanter'); fire('PLAYER_LOGIN'); fire('PLAYER_ENTERING_WORLD')
 local function cmd(s) SlashCmdList.AUTOENCHANTER(s); return logs[#logs] or '' end
@@ -46,6 +47,10 @@ local function chat(msg,name,guid,zone,index,event)
 end
 local request='LF enchanter 15 agility gloves'
 check('startup always off despite saved on',not AutoEnchanterDB.enabled)
+check('only event frame created',frameCount==1)
+check('legacy customer ledger untouched on load',AutoEnchanterDB.customerLedger==legacyLedger and legacyLedger.customers['Player-alice'].visits[1].status=='pending')
+check('no business or group event subscriptions',not events.GROUP_ROSTER_UPDATE and not events.TRADE_SHOW and not events.CHAT_MSG_SYSTEM and not events.GUILD_ROSTER_UPDATE and not events.UNIT_SPELLCAST_SUCCEEDED)
+check('legacy settings do not enable retired features',AutoEnchanterDB.welcomeEnabled and AutoEnchanterDB.autoRaidEnabled and AutoEnchanterDB.guildWhisperEnabled)
 chat(request); check('no invite before explicit enable',#invites==0)
 cmd('on')
 check('saved whitelist valid originals retained',#AutoEnchanterDB.whitelist==2)
@@ -56,7 +61,7 @@ cmd('remove 1'); check('duplicate normalized entries remain functional',test(req
 cmd('remove 1.5'); check('fractional remove rejected',#AutoEnchanterDB.whitelist==1)
 cmd('add LF enchant shield tough shield'); check('link parsing',test('LF |cffffd000|Henchant:27944:0|h[Enchanting: Enchant Shield - Tough Shield]|h|r'))
 chat(request); check('debug no live invite',#invites==0); check('debug output',logs[#logs]:find('would have invited',1,true))
-cmd('debug off'); now=8; chat(request); check('real call uses full raw name',#invites==1 and invites[1]=='Alice Stone'); check('delivery not asserted',logs[#logs]:find('delivery unconfirmed',1,true))
+cmd('debug off'); now=8; chat(request); check('real call uses full raw name despite old policy ban',#invites==1 and invites[1]=='Alice Stone'); check('delivery not asserted',logs[#logs]:find('delivery unconfirmed',1,true))
 chat(request,'Alice-Stone'); check('space/hyphen same cooldown',#invites==1)
 chat(request,'Alice Oak','Player-oak'); check('same first name different surname',#invites==2)
 chat(request,'Bob','Player-bob',0,2); check('custom slot 2 ignored',#invites==2)
@@ -82,7 +87,13 @@ local native=C_PartyInfo.InviteUnit; C_PartyInfo.InviteUnit=nil; chat(request,'N
 behavior='error'; chat(request,'Error Test','Player-error'); check('call error caught',#invites==7 and logs[#logs]:find('call failed',1,true)); behavior='normal'
 fire('ADDON_ACTION_BLOCKED','OtherAddon','C_PartyInfo.InviteUnit'); chat(request,'Other Block','Player-other'); check('unrelated block ignored',#invites==8)
 behavior='blocked'; chat(request,'Blocked Test','Player-block'); check('own blocked action detected',#invites==9); behavior='normal'; chat(request,'After Block','Player-after'); check('no more native calls after block',#invites==9)
-check('status records block',cmd('status'):find('blocked=true',1,true)); cmd('diag'); local found=false; for _,line in ipairs(logs) do if line:find('failed calls=1',1,true) then found=true end end; check('diagnostics record failure',found)
+check('status records block',cmd('status'):find('blocked=true',1,true)); check('diagnostics describes whitelist only',cmd('diag'):find('Whitelist only; no customer tracking',1,true))
+check('removed GUI commands show usage',cmd('dashboard'):find('Usage:',1,true) and cmd('settings'):find('Usage:',1,true))
+cmd('database'); check('database alias lists whitelist',not logs[#logs]:find('Usage:',1,true))
+fire('GROUP_ROSTER_UPDATE'); fire('TRADE_SHOW'); fire('CHAT_MSG_SYSTEM','Synthetic outcome'); fire('PLAYER_ENTERING_WORLD')
+check('legacy ledger unchanged after invitations and events',AutoEnchanterDB.customerLedger==legacyLedger and #legacyLedger.customers['Player-alice'].visits==1 and legacyLedger.customers['Player-alice'].visits[1].status=='pending' and legacyLedger.customers['Player-alice'].policy.declineUntil==99999999)
+check('zoning preserves enabled state',AutoEnchanterDB.enabled)
+check('no GUI created by commands',frameCount==1)
 -- Nonmatching workload uses actual event handler, without calling any invite API.
 local start=os.clock(); for i=1,10000 do chat('WTS unrelated item '..i,'Load '..i,'Player-load'..i) end
 check('10000 unrelated messages no invites',#invites==9)

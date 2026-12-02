@@ -1,3 +1,5 @@
+> Historical reference only: describes pre-2.0.0 functionality removed by owner request. See [current documentation](README.md).
+
 # Welcome message templates — 1.6.5
 
 Open /ae settings, edit Welcome message, click placeholder buttons to insert at the cursor, and Save or press Enter. The shared native addon settings canvas has the same controls.

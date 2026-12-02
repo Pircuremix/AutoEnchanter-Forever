@@ -1,3 +1,5 @@
+> Historical reference only: describes pre-2.0.0 functionality removed by owner request. See [current documentation](README.md).
+
 # Dashboard and minimap compatibility
 
 ## Dashboard

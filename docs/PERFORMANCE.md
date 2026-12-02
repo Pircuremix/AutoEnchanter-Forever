@@ -1,3 +1,5 @@
+> Historical reference only: describes pre-2.0.0 functionality removed by owner request. See [current documentation](README.md).
+
 # Invitation performance — 1.6.0
 
 Objective: minimize local time from eligible chat reception to native invitation call without bypassing client restrictions. Server/network delay and other players' timing are outside addon control.

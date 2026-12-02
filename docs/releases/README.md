@@ -4,6 +4,7 @@ Each release has a dedicated file used as the GitHub release body for v1.4.0 onw
 
 | Version | Notes |
 |---|---|
+| 2.0.0 | [Back to basics](v2.0.0.md) |
 | 1.6.5 | [Safe startup and marker retirement](v1.6.5.md) |
 | 1.6.4 | [Clickable Enchanting welcome link](v1.6.4.md) |
 | 1.6.3 | [Marker confirmation and diagnostics](v1.6.3.md) |

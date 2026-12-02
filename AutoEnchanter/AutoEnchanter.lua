@@ -1,10 +1,7 @@
--- AutoEnchanter Forever 1.6.5 (release candidate)
+-- AutoEnchanter Forever 2.0.0 — whitelist-only
 -- Normalized matching: ignores filler words, punctuation, spaces, and "Xg" / "X gold" patterns
 local ADDON = "Auto Enchanter"
-local addonName, ns = ...
-local group, options = ns.Group, ns.Options
-local ledger, trade, dashboard, minimap = ns.Database, ns.Trade, ns.Dashboard, ns.Minimap
-local policy,guild,results,performance=ns.Policy,ns.Guild,ns.InviteResults,ns.Performance
+local addonName = ...
 local function readable(v)
     return not (issecretvalue and issecretvalue(v))
 end
@@ -206,7 +203,7 @@ local CACHE_TTL = 900
 local CACHE_LIMIT = 2048
 local cacheCount = 0
 local nextPrune = 0
-local stats = { seen = 0, matches = 0, attempted = 0, skipped = 0, restricted = 0, simulated = 0, failed = 0, ineligible = 0 }
+
 local function PruneCaches(now)
     if now < nextPrune then return end
     nextPrune = now + 60
@@ -396,85 +393,51 @@ local function CanInviteNow(playerShort)
 end
 
 -- Native invite only. A successful Lua call is not server confirmation.
-local lastAttempt, lastAttemptTime, inviteBlocked, inviteInFlight
-local function DoInvite(playerName, guid, start, nameKey)
+-- No customer history, outcome hooks, policy lookups or group automation.
+local inviteBlocked
+local function DoInvite(playerName, guid)
     if db.debug then
-        stats.simulated = stats.simulated + 1
         printSys("DEBUG: would have invited " .. playerName)
         return
     end
-    if inviteBlocked then
-        stats.ineligible = stats.ineligible + 1
-        printSys("Match: " .. playerName .. ". Automatic invites blocked this session. Use the native player menu or /invite.")
-        return
-    end
-    local memberGuild=guild:Membership(guid)
-    if not policy:Allow(guid,memberGuild) or ledger:HasPending(guid,ownGUID) or ledger:HasManualName(nameKey,ownGUID) then stats.skipped=stats.skipped+1; return end
+    if inviteBlocked then return end
     local party = C_PartyInfo
-    local trackable = false
     if party and party.IsGUIDInGroup and readable(guid) and type(guid) == "string" and guid ~= "" then
         local ok, member = pcall(party.IsGUIDInGroup, guid)
-        if not ok or not readable(member) or member == true then
-            stats.ineligible = stats.ineligible + 1
-            return
-        end
-        trackable = member == false
+        if not ok or not readable(member) or member == true then return end
     end
     if party and party.CanInvite then
         local ok, allowed = pcall(party.CanInvite)
         if not ok or not readable(allowed) or allowed ~= true then
-            stats.ineligible = stats.ineligible + 1
-            printSys("Match: " .. playerName .. "; game says you cannot invite right now.")
+            AE_Debug("Game says you cannot invite right now.")
             return
         end
     end
     if party and party.IsPartyFull then
         local ok, full = pcall(party.IsPartyFull)
         if not ok or not readable(full) or full ~= false then
-            stats.ineligible = stats.ineligible + 1
-            printSys("Match: " .. playerName .. "; party is full.")
+            AE_Debug("Party full or unavailable.")
             return
         end
     end
     local invite = party and party.InviteUnit
     if type(invite) ~= "function" then
-        stats.ineligible = stats.ineligible + 1
         printSys("Invite API unavailable. Use /invite " .. playerName)
         return
     end
-    lastAttempt, lastAttemptTime = playerName, GetTime()
-    stats.attempted = stats.attempted + 1
-    results:Begin(playerName)
-    inviteInFlight = true
-    local stop=performance:Start()
     local ok, result = pcall(invite, playerName)
-    inviteInFlight = false
-    performance:Finish(start,stop)
-    if inviteBlocked then ledger:Record(playerName,guid,"failed",false,memberGuild); results:End(); return end
+    if inviteBlocked then return end
     if not ok or not readable(result) or result == false then
-        stats.failed = stats.failed + 1
-        ledger:Record(playerName,guid,"failed",false,memberGuild); results:End()
         printSys("Invite call failed. Use /invite " .. playerName)
     else
-        local visit=ledger:Record(playerName,guid,"pending",trackable,memberGuild)
-        results:End(visit,guid)
-        if not visit or visit.status=="pending" or visit.status=="accepted" or visit.status=="unverified" then
-            local whisper=guild:Whisper(playerName,guid,memberGuild)
-            if visit then visit.guildWhisper=whisper end
-        end
         printSys("Invite API called for " .. playerName .. " (delivery unconfirmed)")
-        if trackable and (not visit or visit.status=="pending" or visit.status=="accepted") then group:TrackInvite(playerName, guid) end
     end
 end
 
 local function FastChatHandler(event, ...)
-    if not db then return end
-    local start=performance:Start()
+    if not db or (not db.enabled and not db.popupEnabled) then return end
     local msg, author = ...
-    if not readable(msg) or not readable(author) then
-        stats.restricted = stats.restricted + 1
-        return
-    end
+    if not readable(msg) or not readable(author) then return end
     if type(msg) ~= "string" or type(author) ~= "string" or author == "" then return end
     if event == "CHAT_MSG_CHANNEL" then
         -- Argument 7 is the stable channel ID, not the user's channel slot.
@@ -485,32 +448,23 @@ local function FastChatHandler(event, ...)
     local key = normalizeName(author)
     if not key then return end
     local guid = select(12, ...)
-    if not readable(guid) then
-        stats.restricted = stats.restricted + 1
-        return
-    end
-    if (ownGUID and readable(guid) and guid == ownGUID) or (ownKey and key == ownKey) then return end
+    if not readable(guid) then return end
+    if (ownGUID and guid == ownGUID) or (ownKey and key == ownKey) then return end
     local now = GetTime()
     if db.enabled and next(whitelistLookup) ~= nil then
-    stats.seen = stats.seen + 1
-    local normalizedMsg = NormalizeForMatch(msg)
-    if normalizedMsg ~= "" then
-    if whitelistLookup[normalizedMsg] then
-        stats.matches = stats.matches + 1
-        if CanInviteNow(key) then
-            DoInvite(author, guid, start, key)
-        else
-            stats.skipped = stats.skipped + 1
-            if db.debug then AE_Debug("Invite suppressed by cooldown for " .. author) end
+        local normalizedMsg = NormalizeForMatch(msg)
+        if normalizedMsg ~= "" then
+            if whitelistLookup[normalizedMsg] then
+                if CanInviteNow(key) then DoInvite(author, guid)
+                elseif db.debug then AE_Debug("Invite suppressed by cooldown for " .. author) end
+            elseif db.debug then
+                AE_Debug(("No whitelist match: normalized=%q"):format(normalizedMsg))
+            end
         end
-    elseif db.debug then
-        AE_Debug(("No whitelist match: normalized=%q"):format(normalizedMsg))
     end
-    end
-    end
-    results:Remember(author,guid)
+    -- Ephemeral housekeeping only, after the native invitation path.
     PruneCaches(now)
-    -- Learning remains available while invites are disabled.
+    -- Right-click learning remains available when AE is OFF.
     if db.popupEnabled then
         if not lastMessageByPlayer[key] then
             if cacheCount >= CACHE_LIMIT then
@@ -585,18 +539,6 @@ SlashCmdList["AUTOENCHANTER"] = function(msg)
     local cmd, rest = msg:match("^(%S*)%s*(.-)$")
     cmd = (cmd or ""):lower()
     rest = rest or ""
-    if db then
-        if cmd == "settings" or cmd == "config" then dashboard:Open("Settings"); return end
-        if cmd == "database" or cmd == "dashboard" then dashboard:Open("Customers"); return end
-        if cmd == "ledgerstatus" then ledger:Status(); trade:Status(); policy:Status(); guild:Status(); results:Status(printSys); return end
-        if cmd == "blacklist" then dashboard:Open("Blacklist"); return end
-        if cmd == "performance" then performance:Status(printSys); return end
-        if guild:Command(cmd,rest) then return end
-        if cmd == "tradetrace" then trade:Command(rest); return end
-        if cmd == "minimap" and (rest=="show" or rest=="hide") then minimap:SetHidden(rest=="hide"); return end
-        if group:Command(cmd, rest) then return end
-    end
-
     if cmd == "test" and rest ~= "" then
         if not db then return end
         local key = NormalizeForMatch(rest)
@@ -605,18 +547,16 @@ SlashCmdList["AUTOENCHANTER"] = function(msg)
     end
     if cmd == "diagnostics" or cmd == "diag" then
         local version, build, _, interface = GetBuildInfo()
-        printSys(("Version 1.6.5; client=%s build=%s interface=%s"):format(tostring(version), tostring(build), tostring(interface)))
+        printSys(("Version 2.0.0; client=%s build=%s interface=%s"):format(tostring(version), tostring(build), tostring(interface)))
         local party = C_PartyInfo or {}
         printSys(("InviteUnit=%s CanInvite=%s IsPartyFull=%s IsGUIDInGroup=%s"):format(type(party.InviteUnit), type(party.CanInvite), type(party.IsPartyFull), type(party.IsGUIDInGroup)))
         printSys(("Menu.ModifyMenu=%s issecretvalue=%s; automatic invites blocked=%s"):format(type(Menu and Menu.ModifyMenu), type(issecretvalue), tostring(inviteBlocked == true)))
-        printSys(("Simulated=%d; failed calls=%d; ineligible=%d; API calls are not delivery confirmations"):format(stats.simulated, stats.failed, stats.ineligible))
-        group:Status()
-        ledger:Status(); trade:Status(); policy:Status(); guild:Status(); results:Status(printSys); performance:Status(printSys)
+        printSys("Whitelist only; no customer tracking. Native invite calls are not delivery confirmations.")
         return
     end
     if cmd == "status" then
         if not db then return end
-        printSys(("Enabled=%s; debug=%s; whitelist=%d; scanned=%d; matches=%d; invite API calls=%d; cooldown skips=%d; restricted=%d; blocked=%s"):format(tostring(db.enabled), tostring(db.debug), #db.whitelist, stats.seen, stats.matches, stats.attempted, stats.skipped, stats.restricted, tostring(inviteBlocked == true)))
+        printSys(("Enabled=%s; debug=%s; popup=%s; whitelist=%d; blocked=%s"):format(tostring(db.enabled), tostring(db.debug), tostring(db.popupEnabled), #db.whitelist, tostring(inviteBlocked == true)))
         return
     end
 
@@ -626,7 +566,6 @@ SlashCmdList["AUTOENCHANTER"] = function(msg)
             return
         end
         db.enabled = true
-        minimap:Refresh(); dashboard:Refresh()
         printSys("Auto Enchanter -> ENABLED")
         AE_Debug("Addon enabled via slash")
         return
@@ -638,10 +577,6 @@ SlashCmdList["AUTOENCHANTER"] = function(msg)
             return
         end
         db.enabled = false
-        minimap:Refresh(); dashboard:Refresh()
-        group:ClearPending()
-        ledger:ClearManualActions(); results:CancelManualActions()
-        group:ConfigChanged()
         printSys("Auto Enchanter -> DISABLED")
         AE_Debug("Addon disabled via slash")
         return
@@ -660,8 +595,6 @@ SlashCmdList["AUTOENCHANTER"] = function(msg)
         else
             db.debug = not db.debug
         end
-        if db.debug then ledger:ClearManualActions(); results:CancelManualActions() end
-        group:ConfigChanged()
         printSys("DEBUG -> " .. (db.debug and "ON" or "OFF"))
         return
     end
@@ -722,12 +655,13 @@ SlashCmdList["AUTOENCHANTER"] = function(msg)
         return
     end
 
-    if cmd == "list" then
+    if cmd == "list" or cmd == "database" then
+        if not db then return end
         ListWhitelist()
         return
     end
 
-    printSys("Usage: /ae on | off | add <phrase> | remove <index|phrase> | list | debug [on|off] | popup [on|off] | test <phrase> | status | diagnostics | settings | groupstatus | welcome | message | preview | raid | database | ledgerstatus | tradetrace | minimap | blacklist | performance | guildmessage | guildwhisper | guildrefresh")
+    printSys("Usage: /ae on | off | add <phrase> | remove <index|phrase> | list | debug [on|off] | popup [on|off] | test <phrase> | status | diagnostics | database (whitelist list)")
 end
 
 -- SavedVariables: preserve valid phrases and existing boolean settings.
@@ -748,9 +682,7 @@ local function InitDB()
         if type(db[k]) ~= "boolean" then db[k] = defaults[k] end
     end
     RebuildWhitelistLookup()
-    group:Init(db, printSys)
-    guild:Init(db,printSys); performance:Init()
-    ledger:Init(db, printSys); results:Init(ledger); trade:Init(ledger, printSys); dashboard:Init(db,ledger,options,printSys)
+    -- Legacy SavedVariables fields are deliberately left untouched and unused.
 end
 
 local function RefreshIdentity()
@@ -759,25 +691,17 @@ local function RefreshIdentity()
     ownGUID = readable(guid) and type(guid) == "string" and guid or nil
 end
 
--- Event/frame
+-- Only core chat, identity, initialization and native invite-block events.
 local frame = CreateFrame("Frame", "AutoEnchanterFrame")
-for _, event in ipairs({"ADDON_LOADED", "PLAYER_LOGIN", "PLAYER_ENTERING_WORLD", "CHAT_MSG_SAY", "CHAT_MSG_YELL", "CHAT_MSG_CHANNEL", "GROUP_ROSTER_UPDATE", "PARTY_LEADER_CHANGED", "ADDON_ACTION_BLOCKED", "ADDON_ACTION_FORBIDDEN"}) do
+for _, event in ipairs({"ADDON_LOADED", "PLAYER_LOGIN", "PLAYER_ENTERING_WORLD", "CHAT_MSG_SAY", "CHAT_MSG_YELL", "CHAT_MSG_CHANNEL", "ADDON_ACTION_BLOCKED", "ADDON_ACTION_FORBIDDEN"}) do
     frame:RegisterEvent(event)
-end
-for _,event in ipairs({"GUILD_ROSTER_UPDATE","PLAYER_GUILD_UPDATE","CHAT_MSG_SYSTEM","TRADE_SHOW","TRADE_CLOSED","TRADE_ACCEPT_UPDATE","TRADE_PLAYER_ITEM_CHANGED","TRADE_TARGET_ITEM_CHANGED","TRADE_MONEY_CHANGED","TRADE_CURRENCY_CHANGED","TRADE_UPDATE","TRADE_REQUEST_CANCEL","PLAYER_TRADE_MONEY","PLAYER_TRADE_CURRENCY","UI_INFO_MESSAGE","UI_ERROR_MESSAGE","ENCHANT_SPELL_COMPLETED","UNIT_SPELLCAST_SUCCEEDED"}) do
-    pcall(frame.RegisterEvent,frame,event)
 end
 frame:SetScript("OnEvent", function(self, event, ...)
     if event == "ADDON_ACTION_BLOCKED" or event == "ADDON_ACTION_FORBIDDEN" then
         local source, action = ...
-        if db and readable(source) and readable(action) and (source == addonName or source == "AutoEnchanter") and type(action) == "string" then
-            if not guild:Blocked(action) then group:Blocked(action) end
-        end
         if readable(source) and readable(action) and (source == addonName or source == "AutoEnchanter") and type(action) == "string" and action:lower():find("invite", 1, true) and not inviteBlocked then
             inviteBlocked = true
-            if db and not inviteInFlight then ledger:FailRecent() end
             printSys("Game blocked automatic invites. No further attempts this session; use the native player menu or /invite.")
-            if lastAttempt and GetTime() - lastAttemptTime < 10 then printSys("Last matching customer: " .. lastAttempt) end
         end
         return
     end
@@ -786,27 +710,11 @@ frame:SetScript("OnEvent", function(self, event, ...)
     elseif event == "PLAYER_LOGIN" then
         if not db then InitDB() end
         RefreshIdentity()
-        printSys("Loaded 1.6.5. ENABLED=" .. (db.enabled and "ON" or "OFF") .. "; DEBUG=" .. (db.debug and "ON" or "OFF") .. "; popup=" .. (db.popupEnabled and "ON" or "OFF"))
+        printSys("Loaded 2.0.0. ENABLED=" .. (db.enabled and "ON" or "OFF") .. "; DEBUG=" .. (db.debug and "ON" or "OFF") .. "; popup=" .. (db.popupEnabled and "ON" or "OFF"))
         InitModernMenus()
-        options:Init(group, printSys)
-        minimap:Init(db,dashboard,printSys)
-        guild:Request()
-        results:InstallManualHooks()
         self:UnregisterEvent("PLAYER_LOGIN")
     elseif event == "PLAYER_ENTERING_WORLD" then
         RefreshIdentity()
-        ledger:OnRoster(); group:OnRoster()
-    elseif event == "GROUP_ROSTER_UPDATE" or event == "PARTY_LEADER_CHANGED" then
-        ledger:OnRoster(); group:OnRoster(); dashboard:QueueRefresh()
-    elseif event=="GUILD_ROSTER_UPDATE" then
-        guild:Refresh(); dashboard:QueueRefresh()
-    elseif event=="PLAYER_GUILD_UPDATE" then
-        guild:Request(); dashboard:QueueRefresh()
-    elseif event=="CHAT_MSG_SYSTEM" then
-        results:Handle((...)); guild:OnSystem((...)); trade:Event(event,...)
-    elseif event:find("^TRADE_") or event=="UI_INFO_MESSAGE" or event=="UI_ERROR_MESSAGE" or event=="ENCHANT_SPELL_COMPLETED" or event=="UNIT_SPELLCAST_SUCCEEDED" or event=="PLAYER_TRADE_MONEY" or event=="PLAYER_TRADE_CURRENCY" then
-        if event=="UI_INFO_MESSAGE" or event=="UI_ERROR_MESSAGE" then results:Handle(select(2,...)) end
-        trade:Event(event,...)
     else
         FastChatHandler(event, ...)
     end

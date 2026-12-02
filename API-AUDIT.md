@@ -1,4 +1,6 @@
-# Forever API audit — 2026-11-24
+# Forever API audit — historical and current
+
+**Current scope 2.0.0:** only core chat, identity, modern menu, native invite and invite block handling from the initial audit are active. Later group, ledger, guild and profession audits below are historical; those modules were removed by owner request. No new native APIs introduced.
 
 Target: 1.60.1 / interface 16001. Release candidate 1.3.0. Reviewed v1.2 archive source and original supplied TBC source. Reviewed Blizzard-generated Lua documentation as mirrored in Gethe/wow-ui-source's `forever` branch, including the actual file contents retrieved through GitHub. Blob identifiers below identify the inspected file snapshots, not a pinned client build or a commit. No direct game-client access.
 

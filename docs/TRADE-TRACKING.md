@@ -1,3 +1,5 @@
+> Historical reference only: describes pre-2.0.0 functionality removed by owner request. See [current documentation](README.md).
+
 # Trade and delivered enchant evidence
 
 1.5.0 uses a conservative read-only transaction observer. This is a release candidate for Forever live acceptance; mocked event ordering is not proof that every live trade produces the same signals.

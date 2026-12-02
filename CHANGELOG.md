@@ -10,6 +10,12 @@ Post-release test evidence is maintained under [docs/verification/](docs/verific
 - Recorded v1.6.0 publication evidence, benchmark results, the resolved intermediate TOC failure, and outstanding live acceptance checks.
 - Updated contributor workflow to keep new modules and TOC entries together. No runtime or package changes.
 
+## 2.0.0 — Back to basics
+
+- Whitelist-only automatic invitations. Removed business tracking, custom GUI, group/guild automation and all customer penalties.
+- Preserved Forever matching, native invite checks, right-click whitelist learning, cooldown, slash commands and startup OFF. Legacy data remains inert and untouched.
+- Single runtime file; retired tests remain available at v1.6.5. See [release notes](docs/releases/v2.0.0.md).
+
 ## 1.6.5 — Safe startup and automatic marker retirement
 
 - AE always starts OFF at login/reload, regardless of prior master state. Whitelist, preferences and ledger preserved.
